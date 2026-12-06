@@ -2,11 +2,14 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Shield, User, Users, Crosshair } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
 import { broadcastEvent, useEventListener } from "./useSync.js";
 import { ScoreDigits } from "./ScoreReveal.jsx";
 import { AdminDashboard, SceneWrapper, GlobalStyles, BG_IMAGES } from "./AdminComponents.jsx";
 import gdgLogo from "./assets/gdg-logo.png";
 import { compressImage } from "./utils/imageCompression.js";
+import { UpdatePromptModal } from "./UpdatePromptModal.jsx";
 const API = import.meta.env.VITE_API_URL || "https://mayavyuh-backend.onrender.com";
 const INIT_TEAMS = [];
 const INIT_EVENT = { started: false, phase: "lobby" };
@@ -19,12 +22,17 @@ const INIT_EVENT = { started: false, phase: "lobby" };
 function useAntiCheat({ isPlayer, teamId, onDisqualify, isPaused, forceCloseWindow, isActiveRound }) {
   const violationCountRef = useRef(0);
   const geminiWindowRef = useRef(null);
+  const geminiOverlayOpenRef = useRef(false);
   const bannerTimerRef = useRef(null);
   const ignoreBlurRef = useRef(false);
 
   useEffect(() => {
     if (isPaused || forceCloseWindow) {
       ignoreBlurRef.current = true;
+      geminiOverlayOpenRef.current = false;
+      if (Capacitor.isNativePlatform()) {
+        Browser.close().catch(() => { });
+      }
       const tryClose = () => {
         window.focus();
         if (geminiWindowRef.current && !geminiWindowRef.current.closed) {
@@ -48,6 +56,10 @@ function useAntiCheat({ isPlayer, teamId, onDisqualify, isPaused, forceCloseWind
   // We expose a setter so RoundDisplay can register the popup
   const registerGeminiWindow = useCallback((win) => {
     geminiWindowRef.current = win;
+  }, []);
+
+  const setGeminiOverlayOpen = useCallback((open) => {
+    geminiOverlayOpenRef.current = Boolean(open);
   }, []);
 
   const showBanner = useCallback((msg) => {
@@ -87,7 +99,7 @@ function useAntiCheat({ isPlayer, teamId, onDisqualify, isPaused, forceCloseWind
     // 1. Tab / window visibility — detect switching away
     // ----------------------------------------------------------
     const handleVisibilityChange = () => {
-      if (ignoreBlurRef.current) return;
+      if (ignoreBlurRef.current || geminiOverlayOpenRef.current) return;
 
       const geminiWin = geminiWindowRef.current;
       const geminiAlive = geminiWin && !geminiWin.closed;
@@ -106,11 +118,11 @@ function useAntiCheat({ isPlayer, teamId, onDisqualify, isPaused, forceCloseWind
     //    popup is what caused it (best-effort).
     // ----------------------------------------------------------
     const handleWindowBlur = () => {
-      if (ignoreBlurRef.current) return;
+      if (ignoreBlurRef.current || geminiOverlayOpenRef.current) return;
 
       // Short delay so the popup's focus can register first
       setTimeout(() => {
-        if (ignoreBlurRef.current) return;
+        if (ignoreBlurRef.current || geminiOverlayOpenRef.current) return;
 
         const geminiWin = geminiWindowRef.current;
         const geminiAlive = geminiWin && !geminiWin.closed;
@@ -232,16 +244,18 @@ function useAntiCheat({ isPlayer, teamId, onDisqualify, isPaused, forceCloseWind
     // 7. DevTools size detection (heuristic — best effort)
     // ----------------------------------------------------------
     let devToolsCheckInterval = null;
-    const checkDevTools = () => {
-      const threshold = 160;
-      if (
-        window.outerWidth - window.innerWidth > threshold ||
-        window.outerHeight - window.innerHeight > threshold
-      ) {
-        reportViolation("devtools");
-      }
-    };
-    devToolsCheckInterval = setInterval(checkDevTools, 3000);
+    if (!Capacitor.isNativePlatform()) {
+      const checkDevTools = () => {
+        const threshold = 160;
+        if (
+          window.outerWidth - window.innerWidth > threshold ||
+          window.outerHeight - window.innerHeight > threshold
+        ) {
+          reportViolation("devtools");
+        }
+      };
+      devToolsCheckInterval = setInterval(checkDevTools, 3000);
+    }
 
     // Attach all listeners
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -271,7 +285,7 @@ function useAntiCheat({ isPlayer, teamId, onDisqualify, isPaused, forceCloseWind
     setTimeout(() => { ignoreBlurRef.current = false; }, 60000);
   }, []);
 
-  return { registerGeminiWindow, suspendAntiCheatForFilePicker };
+  return { registerGeminiWindow, setGeminiOverlayOpen, suspendAntiCheatForFilePicker };
 }
 
 // ============================================================
@@ -1280,7 +1294,7 @@ const IntervalScreen = ({ title, message, timeLeft, isPaused, localDurationKey, 
   );
 };
 
-const RoundDisplay = ({ playerLabel, targetImage, onComplete, onImageUploaded, roundLabel, storageKey, isPaused, timeLeft, isRoundEnded, teamId, registerGeminiWindow, suspendAntiCheatForFilePicker }) => {
+const RoundDisplay = ({ playerLabel, targetImage, onComplete, onImageUploaded, roundLabel, storageKey, isPaused, timeLeft, isRoundEnded, teamId, registerGeminiWindow, setGeminiOverlayOpen, suspendAntiCheatForFilePicker }) => {
   const [uploading, setUploading] = useState(false);
   const [uploadedImgUrl, setUploadedImgUrl] = useState(null);
   const [isGeminiLaunched, setIsGeminiLaunched] = useState(false);
@@ -1359,10 +1373,30 @@ const RoundDisplay = ({ playerLabel, targetImage, onComplete, onImageUploaded, r
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
-  const launchGemini = () => {
+  const launchGemini = async () => {
+    setIsGeminiLaunched(true);
+    if (Capacitor.isNativePlatform()) {
+      if (setGeminiOverlayOpen) setGeminiOverlayOpen(true);
+      let listenerHandle = null;
+      try {
+        listenerHandle = await Browser.addListener("browserFinished", () => {
+          if (setGeminiOverlayOpen) setGeminiOverlayOpen(false);
+          listenerHandle?.remove();
+        });
+        await Browser.open({
+          url: "https://gemini.google.com/app",
+          presentationStyle: "popover",
+          toolbarColor: "#04050a",
+        });
+      } catch (err) {
+        console.error("Failed to open Gemini overlay:", err);
+        if (setGeminiOverlayOpen) setGeminiOverlayOpen(false);
+        listenerHandle?.remove();
+      }
+      return;
+    }
     const w = window.open("https://gemini.google.com/app", "GeminiSplitScreen", "width=800,height=900,left=800,top=50");
     if (registerGeminiWindow && w) registerGeminiWindow(w);
-    setIsGeminiLaunched(true);
   };
 
   const handleUpload = async (e) => {
@@ -1592,20 +1626,26 @@ const RoundDisplay = ({ playerLabel, targetImage, onComplete, onImageUploaded, r
   }
 
   if (isGeminiLaunched) {
+    const isMobileView = Capacitor.isNativePlatform() || window.innerWidth < 768;
     return (
-      <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ac-protected-content" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', width: "50vw", padding: "32px 40px", boxSizing: "border-box", position: "relative", zIndex: 1 }}>
+      <motion.div layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ac-protected-content" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', width: isMobileView ? "100%" : "50vw", padding: isMobileView ? "20px 16px" : "32px 40px", boxSizing: "border-box", position: "relative", zIndex: 1 }}>
         {warningBanner}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 32 }}>
-          <div style={{ fontSize: 40, fontFamily: "'Orbitron'", color: (isPaused || effectivelyEnded) ? "#ff2a2a" : "#D4AF37", textShadow: `0 0 10px ${(isPaused || effectivelyEnded) ? 'rgba(255,42,42,0.5)' : 'rgba(212,175,55,0.5)'}`, letterSpacing: 2, marginTop: 4 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24, gap: 12 }}>
+          <div style={{ fontSize: isMobileView ? 28 : 40, fontFamily: "'Orbitron'", color: (isPaused || effectivelyEnded) ? "#ff2a2a" : "#D4AF37", textShadow: `0 0 10px ${(isPaused || effectivelyEnded) ? 'rgba(255,42,42,0.5)' : 'rgba(212,175,55,0.5)'}`, letterSpacing: 2, marginTop: 4 }}>
             {(isPaused || effectivelyEnded) ? "00:00" : fmtTime(timeLeft)}
           </div>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 12 }}>
-            <div className="title-secondary" style={{ marginBottom: 0, border: "none", fontSize: 24, letterSpacing: 2, color: "var(--neon-cyan)" }}>{roundLabel}</div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+            <div className="title-secondary" style={{ marginBottom: 0, border: "none", fontSize: isMobileView ? 16 : 24, letterSpacing: 2, color: "var(--neon-cyan)", textAlign: "right" }}>{roundLabel}</div>
+            {isMobileView && !effectivelyEnded && !isPaused && (
+              <button type="button" className="btn-imperial" onClick={launchGemini} style={{ padding: "6px 12px", fontSize: 11, letterSpacing: 1 }}>
+                OPEN GEMINI OVERLAY ➔
+              </button>
+            )}
           </div>
         </div>
 
         <motion.div layout className="glass-panel" style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", padding: "32px", width: "100%", maxWidth: "800px", margin: "0 auto", boxSizing: "border-box" }}>
-          <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 24 }}>
+          <div style={{ width: "100%", display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "space-between", alignItems: "flex-end", marginBottom: 24 }}>
             <div className="title-secondary" style={{ marginBottom: 0, fontSize: 20 }}>TARGET DATACRON</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
               <div style={{ color: "var(--neon-cyan)", fontSize: 10, letterSpacing: 2 }}>SAVE GEMINI LINK (FOR REFRESH)</div>
@@ -1986,11 +2026,12 @@ const PlayerSection = ({ globalTeams, setGlobalTeams }) => {
   const forceCloseWindow = isPaused || (timeLeft <= 0 && session?.status?.includes('_active'));
   const isActiveRound = (session?.status?.includes('_active') && timeLeft > 0) || false;
 
-  // Disable anti-cheat if it's the admin panel, if testing locally (localhost), or if ?test=true
-  const isTestingLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.search.includes('test=true') || window.location.hash === '#admin';
+  // Disable anti-cheat if it's the admin panel, if testing locally in browser (localhost), or if ?test=true
+  const isNativeApp = Capacitor.isNativePlatform();
+  const isTestingLocal = (!isNativeApp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) || window.location.search.includes('test=true') || window.location.hash === '#admin';
 
   // Anti-cheat hook — active only for player view
-  const { registerGeminiWindow, suspendAntiCheatForFilePicker } = useAntiCheat({
+  const { registerGeminiWindow, setGeminiOverlayOpen, suspendAntiCheatForFilePicker } = useAntiCheat({
     isPlayer: !isTestingLocal,
     teamId: myTeam?.id || null,
     onDisqualify: handleDisqualify,
@@ -2061,6 +2102,7 @@ const PlayerSection = ({ globalTeams, setGlobalTeams }) => {
     isPaused,
     timeLeft: displayTimeLeft,
     registerGeminiWindow,
+    setGeminiOverlayOpen,
     suspendAntiCheatForFilePicker,
     onImageUploaded: (img, key) => {
       if (key === 'r1') setR1Img(img);
@@ -2151,6 +2193,7 @@ export default function App() {
   return (
     <>
       <GlobalStyles />
+      <UpdatePromptModal />
       {/* Anti-cheat violation banner — rendered once at root, shown by JS */}
       <div id="ac-violation-banner" className="ac-violation-banner" aria-hidden="true" />
       <SceneWrapper>
