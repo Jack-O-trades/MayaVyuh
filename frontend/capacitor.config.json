@@ -1,0 +1,16 @@
+{
+  "appId": "com.mayavyuh.app",
+  "appName": "MayaVyuh",
+  "webDir": "dist",
+  "server": {
+    "hostname": "app.mayavyuh.local",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": "off",
+      "statsUrl": "",
+      "appReadyTimeout": 15000
+    }
+  }
+}
