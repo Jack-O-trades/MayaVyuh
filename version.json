@@ -1,10 +1,11 @@
 {
-  "webVersion": "2.0.0.1",
-  "nativeVersionCode": 1,
-  "nativeVersionName": "2.0.0.1",
-  "minNativeVersionCode": 1,
-  "nativeHash": "13136d3c54731b93ac6199912e499ea1476f5de5a4bfaeb16e0d1e02e492bdfd",
-  "apkUrl": "https://github.com/Jack-O-trades/MayaVyuh/releases/download/v2.0.0.1/mayavyuh.apk",
-  "distZipUrl": "https://github.com/Jack-O-trades/MayaVyuh/releases/download/v2.0.0.1/dist.zip",
-  "notes": "Merge pull request #2 from Jack-O-trades/apk"
+  "webVersion": "2.0.0.3",
+  "nativeVersionCode": 3,
+  "nativeVersionName": "2.0.0.3",
+  "minNativeVersionCode": 3,
+  "nativeHash": "c34f65b0b36facc494c2b36cce21fb3bd76b65657bdf72bab4086667c069ad90",
+  "distSha256": "8c81533aa9f73dbcf779781a4cc1e634c1b4ff16ac4221dc26aad5c77b772757",
+  "apkUrl": "https://github.com/Jack-O-trades/MayaVyuh/releases/download/v2.0.0.3/mayavyuh.apk",
+  "distZipUrl": "https://github.com/Jack-O-trades/MayaVyuh/releases/download/v2.0.0.3/dist.zip",
+  "notes": "Merge pull request #4 from Jack-O-trades/apk"
 }
