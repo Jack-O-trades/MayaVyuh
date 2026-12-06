@@ -82,6 +82,7 @@ jobs:
           fi
 
           export COMMIT_MSG="$(git log -1 --pretty=%s)"
+          DIST_SHA256=$(sha256sum dist.zip | awk '{print $1}')
 
           node -e "
             const fs = require('fs');
@@ -91,6 +92,7 @@ jobs:
               nativeVersionName: '${VERSION_NAME}',
               minNativeVersionCode: Number('${MIN_NATIVE_CODE}'),
               nativeHash: '${NATIVE_HASH}',
+              distSha256: '${DIST_SHA256}',
               apkUrl: 'https://github.com/${{ github.repository }}/releases/download/${TAG}/mayavyuh.apk',
               distZipUrl: 'https://github.com/${{ github.repository }}/releases/download/${TAG}/dist.zip',
               notes: process.env.COMMIT_MSG || 'Latest MayaVyuh update'
@@ -141,15 +143,22 @@ jobs:
             version.json
 
       - name: Update release-meta branch with version.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          META_DIR="${{ runner.temp }}/meta-repo"
+          rm -rf "$META_DIR"
+          mkdir -p "$META_DIR"
+          cd "$META_DIR"
+          git init
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           if git ls-remote --exit-code --heads origin release-meta >/dev/null 2>&1; then
-            git fetch origin release-meta
-            git checkout -B release-meta origin/release-meta
+            git fetch --depth 1 origin release-meta
+            git checkout -B release-meta FETCH_HEAD
           else
             git checkout --orphan release-meta
-            git rm -rf . >/dev/null 2>&1 || true
           fi
           cp "${{ runner.temp }}/version.json" version.json
           git add version.json

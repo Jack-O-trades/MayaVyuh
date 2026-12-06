@@ -7,6 +7,20 @@ const ApkUpdater = registerPlugin("ApkUpdater");
 export const UPDATE_MANIFEST_URL =
   "https://raw.githubusercontent.com/Jack-O-trades/MayaVyuh/release-meta/version.json";
 
+function isVersionNewer(remoteVer, localVer) {
+  if (!remoteVer || !localVer) return false;
+  const rParts = String(remoteVer).replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const lParts = String(localVer).replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(rParts.length, lParts.length);
+  for (let i = 0; i < len; i++) {
+    const r = rParts[i] || 0;
+    const l = lParts[i] || 0;
+    if (r > l) return true;
+    if (r < l) return false;
+  }
+  return false;
+}
+
 export function markAppReady() {
   if (!Capacitor.isNativePlatform()) return;
   CapacitorUpdater.notifyAppReady().catch(() => {});
@@ -43,13 +57,15 @@ export async function checkForAppUpdate() {
 
     if (
       remote.distZipUrl &&
+      remote.distSha256 &&
       remote.webVersion &&
-      remote.webVersion !== activeWebVersion
+      isVersionNewer(remote.webVersion, activeWebVersion)
     ) {
       return {
         type: "ota",
         version: remote.webVersion,
         url: remote.distZipUrl,
+        checksum: remote.distSha256,
         notes: remote.notes || "A new app update is available.",
       };
     }
@@ -88,6 +104,7 @@ export async function applyAppUpdate(updateInfo, onProgress) {
     const bundle = await CapacitorUpdater.download({
       url: updateInfo.url,
       version: updateInfo.version,
+      checksum: updateInfo.checksum,
     });
     await CapacitorUpdater.set({ id: bundle.id });
   } finally {
