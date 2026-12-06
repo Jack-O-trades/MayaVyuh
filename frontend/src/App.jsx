@@ -440,8 +440,8 @@ const ComplexInput = ({ icon: Icon, placeholder, value, setter, fieldId, activeI
             position: "absolute",
             top: (isFocused || isFilled) ? "6px" : "19px",
             left: "16px",
-            fontSize: (isFocused || isFilled) ? "9px" : "11px",
-            letterSpacing: "4px",
+            fontSize: (isFocused || isFilled) ? "9px" : (typeof window !== "undefined" && window.innerWidth < 520 ? "10px" : "11px"),
+            letterSpacing: typeof window !== "undefined" && window.innerWidth < 520 ? "1.5px" : "4px",
             color: (isFocused || isFilled) ? "#FFDF73" : "rgba(255,255,255,0.25)",
             textTransform: "uppercase",
             fontFamily: "'Orbitron', sans-serif",
@@ -487,6 +487,13 @@ const RegistrationScreen = ({ onRegister }) => {
   const [p2, setP2] = useState("");
   const [registering, setRegistering] = useState(false);
   const [activeInput, setActiveInput] = useState(null);
+  const [isMobileScreen, setIsMobileScreen] = useState(() => typeof window !== "undefined" && window.innerWidth < 860);
+
+  useEffect(() => {
+    const onResize = () => setIsMobileScreen(window.innerWidth < 860);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -523,7 +530,8 @@ const RegistrationScreen = ({ onRegister }) => {
 
   return (
     <div style={{
-      height: "100vh",
+      minHeight: "100dvh",
+      height: isMobileScreen ? "auto" : "100vh",
       width: "100%",
       position: "relative",
       backgroundColor: "#030303",
@@ -533,7 +541,8 @@ const RegistrationScreen = ({ onRegister }) => {
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      overflow: "hidden"
+      overflowX: "hidden",
+      overflowY: isMobileScreen ? "auto" : "hidden"
     }}>
       {/* Deep cinematic vignette + golden center bloom */}
       <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse 70% 60% at 50% 50%, rgba(40,30,5,0.4) 0%, rgba(5,4,0,0.75) 55%, rgba(0,0,0,0.99) 100%)", zIndex: 1 }} />
@@ -640,11 +649,12 @@ const RegistrationScreen = ({ onRegister }) => {
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
-        padding: "20px",
+        padding: isMobileScreen ? "28px 12px" : "20px",
         perspective: "1000px"
       }}>
 
-        {/* Left Ornate Pillar (3D Metallic) */}
+        {/* Left Ornate Pillar (3D Metallic) — desktop only so it doesn't overlap inputs on phones */}
+        {!isMobileScreen && (
         <motion.div
           initial={{ opacity: 0, x: -80, rotateY: 15 }}
           animate={{ opacity: 1, x: 0, rotateY: 0 }}
@@ -675,8 +685,10 @@ const RegistrationScreen = ({ onRegister }) => {
           </div>
           <motion.div animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 1.5 }} style={{ width: "2px", height: "80px", background: "linear-gradient(180deg, transparent, #FFDF73, #D4AF37, transparent)", zIndex: 1, boxShadow: "0 0 20px rgba(255,223,115,0.8)" }} />
         </motion.div>
+        )}
 
         {/* Right Ornate Pillar — Premium metallic */}
+        {!isMobileScreen && (
         <motion.div
           initial={{ opacity: 0, x: 100, rotateY: -25 }}
           animate={{ opacity: 1, x: 0, rotateY: 0 }}
@@ -705,6 +717,7 @@ const RegistrationScreen = ({ onRegister }) => {
           </div>
           <motion.div animate={{ opacity: [0.5, 1, 0.5] }} transition={{ duration: 3, repeat: Infinity, ease: "easeInOut", delay: 2.3 }} style={{ width: "2px", height: "80px", background: "linear-gradient(180deg, transparent, #FFDF73, #D4AF37, transparent)", zIndex: 1, boxShadow: "0 0 20px rgba(255,223,115,0.8)" }} />
         </motion.div>
+        )}
 
         {/* Central Hexagonal Core Structure — no floating, stationary */}
         <motion.div
@@ -723,8 +736,8 @@ const RegistrationScreen = ({ onRegister }) => {
               background: "url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0IiBoZWlnaHQ9IjQiPgo8cmVjdCB3aWR0aD0iNCIgaGVpZ2h0PSI0IiBmaWxsPSIjZmZmIiBmaWxsLW9wYWNpdHk9IjAuMDIiLz4KPC9zdmc+') repeat, linear-gradient(180deg, rgba(20,18,10,0.85) 0%, rgba(5,5,5,0.95) 100%)",
               backdropFilter: "blur(30px) saturate(120%)",
               WebkitBackdropFilter: "blur(30px) saturate(120%)",
-              clipPath: "polygon(45px 0, calc(100% - 45px) 0, 100% 45px, 100% calc(100% - 45px), calc(100% - 45px) 100%, 45px 100%, 0 calc(100% - 45px), 0 45px)",
-              padding: "60px 40px 40px",
+              clipPath: isMobileScreen ? "polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 22px 100%, 0 calc(100% - 22px), 0 22px)" : "polygon(45px 0, calc(100% - 45px) 0, 100% 45px, 100% calc(100% - 45px), calc(100% - 45px) 100%, 45px 100%, 0 calc(100% - 45px), 0 45px)",
+              padding: isMobileScreen ? "46px 18px 28px" : "60px 40px 40px",
               boxShadow: "0 40px 120px rgba(0,0,0,1), inset 0 2px 0 rgba(255,255,255,0.1), inset 0 -2px 20px rgba(212,175,55,0.15)",
             }}
           >
@@ -736,7 +749,7 @@ const RegistrationScreen = ({ onRegister }) => {
                 position: "absolute", inset: "0",
                 background: "linear-gradient(135deg, #FFDF73 0%, #D4AF37 25%, #8a6a1c 50%, #D4AF37 75%, #FFDF73 100%)",
                 backgroundSize: "300% 300%",
-                clipPath: "polygon(45px 0, calc(100% - 45px) 0, 100% 45px, 100% calc(100% - 45px), calc(100% - 45px) 100%, 45px 100%, 0 calc(100% - 45px), 0 45px)",
+                clipPath: isMobileScreen ? "polygon(22px 0, calc(100% - 22px) 0, 100% 22px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 22px 100%, 0 calc(100% - 22px), 0 22px)" : "polygon(45px 0, calc(100% - 45px) 0, 100% 45px, 100% calc(100% - 45px), calc(100% - 45px) 100%, 45px 100%, 0 calc(100% - 45px), 0 45px)",
                 zIndex: 0
               }}
             />
@@ -744,13 +757,13 @@ const RegistrationScreen = ({ onRegister }) => {
               position: "absolute", inset: "3px",
               background: "linear-gradient(180deg, rgba(10,10,10,0.9) 0%, rgba(2,2,2,0.98) 100%)",
               backdropFilter: "blur(10px)",
-              clipPath: "polygon(43px 0, calc(100% - 43px) 0, 100% 43px, 100% calc(100% - 43px), calc(100% - 43px) 100%, 43px 100%, 0 calc(100% - 43px), 0 43px)",
+              clipPath: isMobileScreen ? "polygon(20px 0, calc(100% - 20px) 0, 100% 20px, 100% calc(100% - 20px), calc(100% - 20px) 100%, 20px 100%, 0 calc(100% - 20px), 0 20px)" : "polygon(43px 0, calc(100% - 43px) 0, 100% 43px, 100% calc(100% - 43px), calc(100% - 43px) 100%, 43px 100%, 0 calc(100% - 43px), 0 43px)",
               zIndex: 0
             }} />
             <div style={{
               position: "absolute", inset: "10px",
               border: "1px solid rgba(212,175,55,0.15)",
-              clipPath: "polygon(38px 0, calc(100% - 38px) 0, 100% 38px, 100% calc(100% - 38px), calc(100% - 38px) 100%, 38px 100%, 0 calc(100% - 38px), 0 38px)",
+              clipPath: isMobileScreen ? "polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px)" : "polygon(38px 0, calc(100% - 38px) 0, 100% 38px, 100% calc(100% - 38px), calc(100% - 38px) 100%, 38px 100%, 0 calc(100% - 38px), 0 38px)",
               zIndex: 0
             }} />
 
@@ -845,10 +858,10 @@ const RegistrationScreen = ({ onRegister }) => {
                 Sector Unlocked
               </div>
               <motion.h1
-                initial={{ letterSpacing: "30px", opacity: 0, filter: "blur(10px)" }}
-                animate={{ letterSpacing: "10px", opacity: 1, filter: "blur(0px)" }}
+                initial={{ letterSpacing: isMobileScreen ? "14px" : "30px", opacity: 0, filter: "blur(10px)" }}
+                animate={{ letterSpacing: isMobileScreen ? "4px" : "10px", opacity: 1, filter: "blur(0px)" }}
                 transition={{ duration: 2, ease: "easeOut", delay: 0.5 }}
-                style={{ position: "relative", fontFamily: "'Cinzel', serif", fontSize: "44px", fontWeight: "900", color: "#fff", margin: 0, textShadow: "0 20px 40px rgba(0,0,0,0.8), 0 0 30px rgba(212,175,55,0.8)" }}
+                style={{ position: "relative", fontFamily: "'Cinzel', serif", fontSize: isMobileScreen ? "28px" : "44px", fontWeight: "900", color: "#fff", margin: 0, textShadow: "0 20px 40px rgba(0,0,0,0.8), 0 0 30px rgba(212,175,55,0.8)" }}
               >
                 <span style={{ background: "linear-gradient(180deg, #FFFFFF 0%, #FFDF73 30%, #D4AF37 60%, #8A6A1C 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", position: "relative", zIndex: 2 }}>MAYAVYUH</span>
               </motion.h1>
